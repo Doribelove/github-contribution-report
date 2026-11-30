@@ -49,9 +49,14 @@ Snapshots show the endpoints, not every event that occurred between them.
 Both files must use the same author, scope and search filters. This includes
 `--include-own`, repository, state, and any date filters. Comparing a full-history
 report with a recent-activity report, or moving a date cutoff between exports,
-returns an error. Author and repository name capitalization is ignored, including
-in PR identity, scope and search qualifiers. Search whitespace is normalized;
-other search terms and scope text must match.
+returns an error. When both exports use the same `--merged-since` or
+`--merged-before` bounds, either can include `--state merged` because the date
+search already selects merged PRs. With only `--updated-since`, adding
+`--state merged` changes which PRs are selected.
+
+Author and repository name capitalization is ignored, including in PR identity,
+scope and search qualifiers. Search whitespace is normalized. Other search
+terms and scope text must match.
 
 The tool checks required report fields, PR URLs, timestamps, relationships,
 duplicate PRs and row counts before generating output. A canonical PR link must

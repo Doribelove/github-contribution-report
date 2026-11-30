@@ -137,6 +137,29 @@ class ComparisonTests(unittest.TestCase):
         with self.assertRaisesRegex(comparison.ComparisonError, "different authors"):
             comparison.compare_snapshots(snapshot(), snapshot(username="someone-else"))
 
+    def test_merge_date_snapshots_allow_redundant_merged_state(self):
+        merged = pr(state="MERGED", mergedAt="2026-11-14T09:00:00Z")
+        for window in ({"merged_since": "2026-11-14"}, {"merged_before": "2026-11-15"},
+                       {"merged_since": "2026-11-14", "merged_before": "2026-11-15"}):
+            with self.subTest(window=window):
+                implicit = snapshot([merged], **window)
+                explicit = snapshot([merged], state_filter="merged", **window)
+                for before, after in ((implicit, explicit), (explicit, implicit)):
+                    result = comparison.compare_snapshots(before, after)
+                    self.assertEqual(result["counts"]["unchanged"], 1)
+                    self.assertEqual(result["scope"], after["scope"])
+
+    def test_merged_state_and_date_boundaries_still_distinguish_different_reports(self):
+        for before, after in (
+            (snapshot(updated_since="2026-11-01"),
+             snapshot(updated_since="2026-11-01", state_filter="merged")),
+            (snapshot(merged_before="2026-11-14"),
+             snapshot(merged_before="2026-11-15", state_filter="merged")),
+        ):
+            with self.subTest(before=before["scope"], after=after["scope"]):
+                with self.assertRaisesRegex(comparison.ComparisonError, "different scopes or search filters"):
+                    comparison.compare_snapshots(before, after)
+
     def test_scope_and_search_changes_are_both_rejected(self):
         before = snapshot()
         alternatives = [snapshot(include_own=True), snapshot(state_filter="open"),

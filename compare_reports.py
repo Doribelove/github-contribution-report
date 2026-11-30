@@ -39,11 +39,15 @@ def timestamp_key(value):
     return second, (match["fraction"] or "").rstrip("0")
 
 
-def normalized_scope(value):
-    """Repository names are case-insensitive; all other scope text is retained."""
+def normalized_scope(snapshot):
+    """Account for repository casing and the state implied by a merge window."""
+    parts = snapshot["scope"].split("; ")
+    if (parts[-1] == "state: merged" and "is:merged" in snapshot["search_query"].split()
+            and any(part.startswith(("merged since: ", "merged before: ")) for part in parts)):
+        parts.pop()
     return "; ".join(
         part.casefold() if part.startswith("repository: ") else part
-        for part in value.split("; ")
+        for part in parts
     )
 
 
@@ -141,7 +145,7 @@ def compare_snapshots(before, after):
     validate_snapshot(after, "after")
     if before["username"].casefold() != after["username"].casefold():
         raise ComparisonError("snapshots have different authors")
-    if (normalized_scope(before["scope"]) != normalized_scope(after["scope"])
+    if (normalized_scope(before) != normalized_scope(after)
             or normalized_search(before["search_query"], before["username"])
             != normalized_search(after["search_query"], after["username"])):
         raise ComparisonError("snapshots have different scopes or search filters; export both with the same options")
