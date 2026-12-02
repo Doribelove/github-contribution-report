@@ -25,6 +25,7 @@ python3 contribution_report.py Doribelove
 python3 contribution_report.py Doribelove --format json --output contributions.json
 python3 contribution_report.py Doribelove --format csv --output contributions.csv
 python3 contribution_report.py Doribelove --include-own --output contributions.md
+python3 contribution_report.py Doribelove --include-own --exclude-repo example/archived-project
 python3 contribution_report.py Doribelove --state open
 python3 contribution_report.py Doribelove --state merged
 python3 contribution_report.py Doribelove --updated-since 2026-11-01
@@ -113,6 +114,10 @@ matching filters and output details. Comparison needs no GitHub authentication.
   repository's search results, before state or ownership filtering. The normal
   external-only default still applies, so use `--include-own` for a repository
   owned by the author.
+- Repeat `--exclude-repo OWNER/NAME` to omit repositories from the report.
+  Matching uses the full name and ignores case. The selected counts and rows
+  reflect these exclusions. Search totals and the 1,000-result search limit
+  still apply to all fetched PRs.
 - Each PR includes its URL, title, number, state, draft status, merge/update times,
   review decision, repository ownership, and fork status.
 - Public authored PR totals and own-repository totals describe all fetched PRs;

@@ -160,6 +160,13 @@ class ComparisonTests(unittest.TestCase):
                 with self.assertRaisesRegex(comparison.ComparisonError, "different scopes or search filters"):
                     comparison.compare_snapshots(before, after)
 
+    def test_exclusion_scope_ignores_case_order_and_duplicates(self):
+        left = snapshot(excluded_repositories=["A/first", "B/second", "a/FIRST"])
+        right = snapshot(excluded_repositories=["b/SECOND", "a/first"])
+        self.assertEqual(comparison.compare_snapshots(left, right)["counts"]["added"], 0)
+        with self.assertRaisesRegex(comparison.ComparisonError, "different scopes"):
+            comparison.compare_snapshots(left, snapshot(excluded_repositories=["a/first"]))
+
     def test_scope_and_search_changes_are_both_rejected(self):
         before = snapshot()
         alternatives = [snapshot(include_own=True), snapshot(state_filter="open"),
