@@ -124,6 +124,30 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(report.collect_report("Doribelove", state_filter="closed")["counts"]["closed_unmerged"], 1)
 
     @patch("contribution_report.subprocess.run")
+    def test_excluded_repositories_filter_selected_rows_across_pages(self, run):
+        run.side_effect = [
+            response([pr(1, owner="Dori", repo="Camera"), pr(2, owner="other", repo="camera")],
+                     count=4, more=True, cursor="next"),
+            response([pr(3, owner="upstream", repo="retired"), pr(4, owner="Dori", repo="active")],
+                     count=4),
+        ]
+        with redirect_stdout(io.StringIO()) as output:
+            status = report.main(["Dori", "--include-own", "--exclude-repo", "dori/CAMERA",
+                                  "--exclude-repo", "upstream/retired", "--format", "json"])
+        self.assertEqual(status, 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual([pr["number"] for pr in result["pull_requests"]], [2, 4])
+        self.assertEqual(result["counts"]["open"], 2)
+        self.assertEqual((result["public_authored_total"], result["own_repository_total"]), (4, 2))
+
+    @patch("contribution_report.subprocess.run")
+    def test_invalid_exclusion_fails_before_fetching(self, run):
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+            report.main(["Dori", "--exclude-repo", "missing-owner"])
+        self.assertEqual(error.exception.code, 2)
+        run.assert_not_called()
+
+    @patch("contribution_report.subprocess.run")
     def test_repository_filter_narrows_search_and_report_scope(self, run):
         run.return_value = response([pr(owner="pydata", repo="sparse", state="MERGED")])
         result = report.collect_report("Doribelove", repository="pydata/sparse")

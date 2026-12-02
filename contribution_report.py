@@ -142,12 +142,13 @@ def validate_pr(pr):
 
 
 def collect_report(username, gh="gh", include_own=False, state_filter=None, repository=None,
-                   updated_since=None, merged_since=None, merged_before=None):
+                   updated_since=None, merged_since=None, merged_before=None, excluded_repositories=()):
     username = valid_username(username)
     if state_filter is not None and state_filter not in STATE_FILTERS:
         raise ValueError("state_filter must be open, merged, or closed")
     if repository is not None:
         repository = valid_repository(repository)
+    excluded = {valid_repository(name).casefold() for name in excluded_repositories}
     if updated_since is not None:
         updated_since = valid_date(updated_since)
     if merged_since is not None:
@@ -210,6 +211,8 @@ def collect_report(username, gh="gh", include_own=False, state_filter=None, repo
     selected = []
     for pr in prs:
         own = pr["repository"]["owner"]["login"].lower() == username.lower()
+        if pr["repository"]["nameWithOwner"].casefold() in excluded:
+            continue
         if (own and not include_own) or (state_filter and pr["state"] != STATE_FILTERS[state_filter]):
             continue
         selected.append(dict(pr, relationship="own" if own else "external"))
@@ -222,6 +225,7 @@ def collect_report(username, gh="gh", include_own=False, state_filter=None, repo
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "scope": ("public, including own repositories" if include_own else "public, external repositories")
         + (f"; repository: {repository}" if repository else "")
+        + ("; excluded repositories: " + ", ".join(sorted(excluded)) if excluded else "")
         + (f"; updated since: {updated_since} (inclusive, UTC)" if updated_since else "")
         + (f"; merged since: {merged_since} (inclusive, UTC)" if merged_since else "")
         + (f"; merged before: {merged_before} (exclusive, UTC)" if merged_before else "")
@@ -341,6 +345,8 @@ def main(argv=None):
     parser.add_argument("--gh", default="gh", help="GitHub CLI executable (default: gh)")
     parser.add_argument("--include-own", action="store_true", help="include PRs to repositories owned by the author")
     parser.add_argument("--repo", type=valid_repository, help="limit search to one repository (OWNER/NAME)")
+    parser.add_argument("--exclude-repo", type=valid_repository, metavar="OWNER/NAME", action="append",
+                        default=[], help="omit a repository from the selected rows (repeatable)")
     parser.add_argument("--updated-since", type=valid_date, metavar="YYYY-MM-DD",
                         help="search PRs last updated on or after this date at midnight UTC")
     parser.add_argument("--merged-since", type=valid_date, metavar="YYYY-MM-DD",
@@ -354,7 +360,7 @@ def main(argv=None):
     try:
         report = collect_report(args.username, args.gh, args.include_own, args.state, args.repo,
                                 updated_since=args.updated_since, merged_since=args.merged_since,
-                                merged_before=args.merged_before)
+                                merged_before=args.merged_before, excluded_repositories=args.exclude_repo)
     except ValueError as exc:
         parser.error(str(exc))
     except ReportError as exc:
