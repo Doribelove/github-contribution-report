@@ -150,6 +150,9 @@ def compare_snapshots(before, after):
             != normalized_search(after["search_query"], after["username"])):
         raise ComparisonError("snapshots have different scopes or search filters; export both with the same options")
 
+    if timestamp_key(after["generated_at"]) < timestamp_key(before["generated_at"]):
+        raise ComparisonError("after snapshot was generated before the before snapshot; swap the input files")
+
     old = {pr_key(pr): pr for pr in before["pull_requests"]}
     new = {pr_key(pr): pr for pr in after["pull_requests"]}
     added = [new[key] for key in sorted(new.keys() - old.keys())]

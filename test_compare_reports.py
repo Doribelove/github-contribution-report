@@ -53,6 +53,28 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(result["before_generated_at"], before["generated_at"])
         self.assertEqual(result["after_generated_at"], after["generated_at"])
 
+    def test_generation_order_is_chronological_and_preserves_fraction_precision(self):
+        before, after = snapshot(), snapshot()
+        for old, new in (
+            ("2026-11-15T00:00:00Z", "2026-11-15T07:59:59+08:00"),
+            ("2026-11-15T00:00:00.000000002Z", "2026-11-15T08:00:00.000000001+08:00"),
+        ):
+            with self.subTest(before=old, after=new):
+                before["generated_at"], after["generated_at"] = old, new
+                with self.assertRaisesRegex(comparison.ComparisonError,
+                                            "after snapshot was generated before"):
+                    comparison.compare_snapshots(before, after)
+                # Swapping the same inputs reverses the time order.
+                comparison.compare_snapshots(after, before)
+
+    def test_equivalent_generation_timestamps_are_allowed(self):
+        before, after = snapshot(), snapshot([pr()])
+        before["generated_at"] = "2026-11-15T00:00:00.123456700Z"
+        after["generated_at"] = "2026-11-14T19:00:00.1234567-05:00"
+        result = comparison.compare_snapshots(before, after)
+        self.assertEqual(result["counts"]["added"], 1)
+        self.assertEqual(result["after_generated_at"], after["generated_at"])
+
     def test_equivalent_pr_timestamps_keep_merged_pr_unchanged(self):
         before = snapshot([pr(state="MERGED", updatedAt="2026-11-14T23:15:00Z",
                               mergedAt="2026-11-14T23:15:00.123456700Z")])
@@ -316,6 +338,20 @@ class ComparisonCliTests(unittest.TestCase):
         self.assertEqual(missing.returncode, 1)
         self.assertEqual(missing.stdout, b"")
         self.assertIn(b"before snapshot: could not read", missing.stderr)
+
+    def test_cli_rejects_reversed_snapshots_without_writing_output(self):
+        invalid_after = snapshot([pr()])
+        invalid_after["generated_at"] = "2026-11-15T07:59:59+08:00"
+        self.after.write_text(json.dumps(invalid_after), encoding="utf-8")
+        destination = self.before.with_name("changes.json")
+        saved = b"previous report\r\n"
+        destination.write_bytes(saved)
+
+        result = self.run_cli("--format", "json", "--output", str(destination))
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, b"")
+        self.assertIn(b"after snapshot was generated before", result.stderr)
+        self.assertEqual(destination.read_bytes(), saved)
 
     def test_main_supports_redirected_text_streams(self):
         output, errors = io.StringIO(), io.StringIO()
