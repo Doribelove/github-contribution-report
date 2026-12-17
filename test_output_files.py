@@ -89,6 +89,15 @@ class OutputFileTests(unittest.TestCase):
         self.assertTrue(link.is_symlink())
         self.assert_preserved()
 
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "named pipes are unavailable")
+    def test_named_pipe_output_is_not_replaced(self):
+        pipe = self.directory / "report.pipe"
+        os.mkfifo(pipe)
+        with self.assertRaisesRegex(report.ReportError, "regular file"):
+            report.write_output("new report", pipe)
+        self.assertTrue(pipe.is_fifo())
+        self.assert_preserved()
+
     def test_report_cli_writes_all_formats_without_stdout(self):
         title = "修复导航 🚀"
         for format in ("json", "markdown", "csv"):
