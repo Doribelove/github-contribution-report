@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -300,8 +301,15 @@ def write_output(text, path=None):
         temporary = None
         try:
             destination = Path(path)
-            if destination.is_symlink():
-                raise ReportError("output path is a symbolic link; choose a regular file")
+            try:
+                mode = destination.lstat().st_mode
+            except FileNotFoundError:
+                pass  # Creating a new regular file is allowed.
+            else:
+                if stat.S_ISLNK(mode):
+                    raise ReportError("output path is a symbolic link; choose a regular file")
+                if not stat.S_ISREG(mode):
+                    raise ReportError("could not save output; destination is not a regular file")
             data = text.encode("utf-8")
             # A sibling temporary file keeps replacement on the same filesystem.
             # Close it before replacing so this also works on Windows.
