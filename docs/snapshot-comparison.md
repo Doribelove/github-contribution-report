@@ -11,6 +11,10 @@ python3 compare_reports.py before.json after.json
 python3 compare_reports.py before.json after.json --format json --output changes.json
 ```
 
+Pass the snapshots in nondecreasing order by `generated_at`. Timestamps with
+different offsets are compared by their actual instant, and equal instants are
+allowed. If the files are reversed, swap the argument order.
+
 The comparison uses only the two UTF-8 JSON files. It needs Python 3.10 or later
 and this repository's scripts; it does not call GitHub or require an installed
 or authenticated `gh`. UTF-8 files with a byte-order mark are also accepted.
